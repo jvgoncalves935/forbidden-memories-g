@@ -1,0 +1,541 @@
+REVISÃO DOS SCRIPTS DO DECK G — 22/11/2026
+==========================================
+
+Escopo: os 75 scripts c69069xxx / c69115xxx da pasta script, comparados com o texto
+do "Deck G.cdb", com a API do ygopro-core (Fluorohydride) e com o ygopro-scripts
+(constant.lua / utility.lua / procedure.lua).
+Os scripts c79990xxx (Orichalcos) não fazem parte do Deck G e não foram revisados.
+Nenhum script foi alterado nesta revisão.
+
+Legenda:  [CRÍTICO] = efeito ausente, erro de script ou resultado claramente errado
+          [ALTO]    = comportamento diferente do texto
+          [MENOR]   = desvio de PSCT / detalhe de implementação
+
+
+------------------------------------------------------------------------------
+0. CONSTANTES QUE NÃO EXISTEM NO constant.lua OFICIAL (ygopro-scripts)
+------------------------------------------------------------------------------
+Se o MDPRO3 não definir estas constantes, o valor é nil e o script dá erro.
+Se o efeito já funciona no jogo, o MDPRO3 define a constante e o item pode ser ignorado.
+
+- Panty Anarchy (69069001) e Stocking Anarchy (69069002): EFFECT_CANNOT_BE_RITUAL_MATERIAL
+    -> o initial_effect para no meio: ataque direto, busca, destruição/banimento e
+       "se torna Universo G" não seriam registrados.
+- Alemão (Arnold) (69115050): CATEGORY_ATTACH -> o efeito Pêndulo de acoplar não é registrado.
+- Senhor dos Anais (69115077): EFFECT_REMOVE_REPLACE e STATUS_BANISHED
+    -> a substituição de "enviado ao GY" e o efeito do GY não são registrados;
+       o Ritual da mão dá erro no custo.
+- Yeah Man (69115018), Boy Stronda (69115037), Felipe D. Lon (69115040): HINTMSG_TOEXTRA
+    -> erro na resolução.
+- Xaropinho de Família (69115075): HINTMSG_LINK -> erro na resolução.
+- Ed Hector (69115089): EFFECT_FLAG_COPY_INHERIT -> o equip limit não é registrado
+    e o card cai logo depois de equipar.
+- Kid Bengala (69115020): STATUS_ATTACKING, mas só dentro da função s.indcon,
+    que não é usada (inofensivo).
+
+
+------------------------------------------------------------------------------
+1. SCRIPTS VAZIOS / EFEITOS NÃO IMPLEMENTADOS
+------------------------------------------------------------------------------
+[CRÍTICO] 69115012 O QUÊ QUE VOCÊ FARIA? — script vazio.
+[CRÍTICO] 69115021 Paulo Gino Professor — script vazio (Link sem procedimento,
+          não pode ser invocado).
+[CRÍTICO] 69115079 CJ de Família — script vazio.
+[CRÍTICO] 69115033 Paulo Gino, O Deixador de Ocos — tem entrada no .cdb e imagem,
+          mas não tem arquivo .lua. Por consequência, Guardiões do Domínio das Trevas G
+          também não pode ser invocado (é matéria obrigatória).
+[CRÍTICO] 69115082 Ricardo Milos — só tem o procedimento Sincro; os 3 efeitos faltam.
+[CRÍTICO] 69115015 Maldita Hora Que Eu Sentei Nesse Banco — falta o efeito rápido do GY
+          (banir; destruir até 1 na Zona de Pêndulo e colocar Pêndulo UG).
+[CRÍTICO] 69115019 Mangueira Evil — falta o efeito do GY (Xyz seu deixa o campo
+          por efeito do oponente) e a trava "pelo resto do turno não pode Invocar-Xyz".
+[CRÍTICO] 69115034 Cabação — faltam 2 efeitos: (a) com Paulo Gino face-up, enviar este
+          card ao GY e invocar/adicionar UG Não-Pêndulo do Deck; (b) efeito rápido
+          quando banido (alvo em 1 banido -> Deck, este card -> mão).
+[CRÍTICO] 69115124 Guardiões do Domínio das Trevas G — falta a proteção contra
+          destruição/banimento/acoplamento/virar para baixo/envio ao GY.
+
+
+------------------------------------------------------------------------------
+2. REVISÃO CARD A CARD
+------------------------------------------------------------------------------
+
+69069001 Panty Anarchy
+  [CRÍTICO] Ver seção 0 (EFFECT_CANNOT_BE_RITUAL_MATERIAL).
+  [ALTO]  c:EnableReviveLimit() não está no texto: impede o card de ser Invocado
+          por outros efeitos.
+  [ALTO]  A trava "pelo resto do Duelo" é aplicada também pela invocação da mão
+          (SPSUMMON_PROC), que não é um efeito ativado.
+  [MENOR] A trava é aplicada na resolução, não na ativação (se negado, não aplica).
+  [MENOR] Busca "Se este card for Invocado" sem EFFECT_FLAG_DELAY.
+  [MENOR] Destruição rápida não checa "face para cima no campo de seu dono"
+          (controlador == dono).
+  [MENOR] A restrição de matéria não cobre Tributos.
+  [MENOR] "Mundo da PUTARIA" (69069069) não existe no .cdb.
+
+69069002 Stocking Anarchy
+  [CRÍTICO] Ver seção 0.
+  [CRÍTICO] O custo usa aux.dncheck (nomes diferentes, não está no texto) e a
+          condição não checa isso: se não houver par válido, é invocada SEM pagar
+          o custo.
+  [ALTO]  "Se seu oponente ativar um efeito de monstro" foi implementado em
+          EVENT_CHAIN_SOLVED (resolução); deveria ser EVENT_CHAINING (ativação).
+  [ALTO]  "Exceto durante a Etapa de Dano" checado com IsDamageCalculated (errado).
+  [ALTO]  Mesmos pontos da Panty: EnableReviveLimit e trava aplicada pela invocação da mão.
+  [MENOR] Busca sem EFFECT_FLAG_DELAY.
+
+69069004 Revista G — OK (Ficha).
+69069005 Pedra G — OK (Ficha).
+
+69069007 Petit Dragon fodase kkkkkkk — OK.
+  [MENOR] EFFECT_FLAG_IGNORE_IMMUNE não está no texto.
+
+69069008 / 69115096 Ursos Grandes, Peludos e Mansos!
+  [ALTO]  As duas versões têm o mesmo nome (alias), mas cada script usa o próprio id
+          no SetCountLimit: dá para ativar as duas no mesmo turno.
+  [MENOR] "Você só pode ATIVAR" deveria ser EFFECT_COUNT_CODE_OATH.
+  [MENOR] "Zonas de Magias" usa LOCATION_SZONE (inclui Zona de Campo e de Pêndulo).
+  [MENOR] Sem checagem de GetLocationCountFromEx; matérias do GY não checam
+          IsAbleToDeck; o Xyz manual não envia ao GY as matérias acopladas
+          dos materiais.
+
+69069009 Pote da Ignorância
+  [MENOR] O efeito do Deck é um IGNITION com range LOCATION_DECK: só funciona se o
+          cliente do MDPRO3 mostrar ativações a partir do Deck (verificar em jogo).
+
+69115001 Alexandre Senna
+  [CRÍTICO] negcon compara GetControler()~=tp (sempre igual): a condição "Zona de
+          Monstros de seu dono" nunca falha. Deveria comparar com o dono.
+  [ALTO]  "Negue o efeito" foi implementado com NegateActivation (deveria ser NegateEffect).
+  [ALTO]  A opção é escolhida no custo e o chk do target sempre retorna true: o efeito
+          pode ser ativado sem nenhuma opção válida.
+  [ALTO]  canSS não checa IsCanBeSpecialSummoned nem zona livre; canNegDestroy olha
+          também o campo do oponente.
+  [MENOR] negop exige c:IsRelateToEffect (a negação não deveria depender disso).
+  [MENOR] negcon exige IsChainNegatable mesmo para a opção de Invocar.
+  [MENOR] No próprio turno a invocação da mão é SPSUMMON_PROC (sem corrente); o texto
+          ("Este é um Efeito Rápido...") sugere um efeito ativado (Ignição).
+  [MENOR] O efeito Pêndulo usa a descrição Stringid(id,4) (texto da negação).
+  [MENOR] Ficha: sem IsPlayerCanSpecialSummonMonster; o Nível é aplicado depois da
+          invocação.
+
+69115002 Goleiro de Família
+  [MENOR] "(Efeito Rápido)" implementado como TRIGGER_O.
+  [MENOR] "Ativar...uma vez por turno" sem OATH.
+  [MENOR] Imunidade a dano por efeito sem EFFECT_NO_EFFECT_DAMAGE.
+
+69115003 James Matarazzo
+  [CRÍTICO] Mesmo problema de dono do Senna (negcon).
+  [CRÍTICO] Erro de copiar e colar: a opção 2 ("Envie 1 card do seu Deck para o GY") só
+          fica disponível se houver um "Ativo"/"Ativa" no Deck (canSS do Senna).
+  [ALTO]  NegateActivation em vez de NegateEffect; chk sempre true; relate na negação.
+  [MENOR] Categoria SPECIAL_SUMMON em vez de TOGRAVE/DECKDES; descrição do efeito
+          Pêndulo errada.
+
+69115004 Índio (Indígena)
+  [CRÍTICO] A trava "não pode Invocar por Sincro" NUNCA funciona: a função de alvo
+          é function(e,c,sumtp), e o 3º parâmetro é o jogador, não o tipo de invocação.
+          Deveria ser (e,c,sump,sumtype). A função s.synclimit existe mas não é usada.
+
+69115005 Vaimeti
+  [ALTO]  A condição conta só LOCATION_MZONE; "campo" deveria incluir Magias e
+          Armadilhas (LOCATION_ONFIELD).
+  [MENOR] SetChainLimitTillChainEnd; o texto diz "em resposta à ativação" (SetChainLimit).
+  [MENOR] Sem OATH.
+
+69115007 Jailson Mendes, O Pai de Família
+  [CRÍTICO] negfilter trata Duel.GetOperationInfo como se retornasse um grupo; ele
+          retorna (bool, grupo, ...). Dá erro de script quando um efeito do
+          oponente de TOHAND/TODECK resolve.
+  [ALTO]  "Só pode ser Invocado por Xyz uma vez por turno" foi feito com SINGLE
+          EFFECT_CANNOT_SPECIAL_SUMMON, que ignora o value: bloqueia QUALQUER
+          Invocação-Especial do card no turno (Pêndulo, reviver...).
+  [ALTO]  O efeito de matéria exige uma Zona de Pêndulo livre, embora o texto permita
+          destruir 1 card para abrir espaço.
+  [MENOR] Usa re:GetOwnerPlayer() em vez de rp.
+  [MENOR] O SetCountLimit(1) do efeito contínuo é consumido mesmo se o jogador recusar
+          o SelectYesNo.
+  [MENOR] Efeito Pêndulo com contador "soft" em vez de id.
+
+69115009 Theo Barone Mophobic
+  [ALTO]  A revelação para ativar da mão é feita na RESOLUÇÃO; deveria ser condição/custo
+          da ativação.
+  [ALTO]  A negação da coluna (e5) só nega Magias/Armadilhas do oponente; o texto diz
+          "todos os outros".
+  [MENOR] "Escolha" foi implementado como alvo (ver ambiguidades).
+  [MENOR] O envio do Deck do oponente usa aux.TRUE em vez de IsAbleToGrave.
+
+69115010 Investimentos no Tigrin!
+  [ALTO]  "Perde 400 PV" foi feito como Duel.Damage (pode ser prevenido ou refletido);
+          deveria ser perda de PV.
+  [ALTO]  Efeito do GY "banir este card; compre 2": o banimento é custo, mas é feito
+          na operação.
+  [MENOR] O dado é jogado pelo oponente (rp) em vez de você; compara rp com o dono
+          em vez do controlador; SetChainLimitTillChainEnd.
+
+69115012 O QUÊ QUE VOCÊ FARIA? — [CRÍTICO] script vazio.
+
+69115014 Doutora's Hospital
+  [ALTO]  No efeito rápido, tudo antes do ";" (escolher UG, devolver, enviar do Extra
+          opcional, escolher o efeito) é custo, mas está tudo na operação.
+  [ALTO]  SelectOption não checa disponibilidade (pode escolher buscar sem UG no Deck).
+  [MENOR] O monstro devolvido não checa face para cima/IsAbleToHand.
+  [MENOR] O bloqueio de "retornar para mão/Deck" só funciona durante a resolução de
+          corrente.
+
+69115015 Maldita Hora Que Eu Sentei Nesse Banco
+  [CRÍTICO] Falta o efeito rápido do GY.
+  [MENOR] "Zona de Magias" usa LOCATION_SZONE (inclui Campo/Pêndulo).
+
+69115016 Doutora — OK.
+
+69115017 Chorão, O Viajante de Mundos Paralelos
+  [CRÍTICO] thfilter usa IsType(TYPE_SPELL) and IsType(TYPE_NORMAL). Magia Normal NÃO
+          tem o bit TYPE_NORMAL (type = 0x2), então a recuperação nunca encontra nada.
+          Usar c:GetType()==TYPE_SPELL.
+  [ALTO]  Efeito da mão: "enviar 1 card do Deck ao GY;" é custo, mas está na operação.
+  [MENOR] handcon conta só MZONE (deveria ser campo inteiro); o próprio card na mão já
+          satisfaz a condição.
+  [MENOR] Monstro Ritual sem EnableReviveLimit.
+
+69115018 Yeah Man
+  [CRÍTICO] mattg usa s.thfilter, que NÃO existe (filtro nil = qualquer card do Deck):
+          ativa mesmo sem Pêndulo UG no Deck.
+  [CRÍTICO] HINTMSG_TOEXTRA (seção 0).
+  [ALTO]  O efeito de mover para a Zona de Pêndulo exige zona livre (o texto permite
+          destruir 1).
+  [MENOR] Efeitos da Zona de Pêndulo sem CATEGORY; Xyz/Sincro manuais (mesmos pontos
+          do Ursos).
+
+69115019 Mangueira Evil
+  [CRÍTICO] sptg2/spop2 usam s.lvfieldfilter e s.deckfilter2, que NÃO existem:
+          o Nível é comparado com qualquer monstro seu, não só com os "Universo G".
+  [CRÍTICO] Falta a trava de Xyz e o efeito do GY (seção 1).
+  [MENOR] Função s.lvop sobrando, sem uso.
+
+69115020 Kid Bengala, O Grande
+  [ALTO]  "Dano de batalha envolvendo este card também é aplicado ao oponente": refop
+          reage a QUALQUER dano de batalha que você sofre, sem checar se o Kid estava
+          na batalha.
+  [MENOR] Monstro Ritual sem EnableReviveLimit.
+
+69115021 Paulo Gino Professor — [CRÍTICO] script vazio.
+
+69115022 Espanador de Penas da Harpica
+  [ALTO]  Mesmo problema do Vaimeti (conta só MZONE).
+  [MENOR] SetChainLimitTillChainEnd.
+
+69115024 Bob, O Construtor
+  [MENOR] Efeito Pêndulo: o turn counter é incrementado dentro da condition (pode ser
+          avaliada várias vezes; se for colocado na Zona de Pêndulo antes da Fase de
+          Espera, pode ativar no mesmo turno). Melhor guardar o número do turno.
+  [MENOR] "Você pode mover" é forçado (sem sim/não).
+  [MENOR] A trava bloqueia todos os efeitos de Magia, não só ativações de Card de Magia.
+  [MENOR] negcon exige IsChainDisablable (não há negação no texto).
+  pendulum_level=8: OK (suportado pelo procedure.lua).
+
+69115027 Minha mu;lher — OK.
+
+69115029 Paulo Gino Piscineiro
+  [ALTO]  O efeito de compra só escuta EVENT_DRAW; "ou adicionou um card para a mão"
+          (EVENT_TO_HAND) não é detectado.
+  [MENOR] Trigger de Invocação-Link "Se" sem EFFECT_FLAG_DELAY.
+
+69115031 Paulo Gino Bombeiro
+  [ALTO]  lcheck aceita 1 Link "Universo G" + QUALQUER outro monstro (as duas condições
+          podem ser satisfeitas pelo mesmo card).
+  [ALTO]  Mesmo problema do Piscineiro ("adicionou" não detectado).
+
+69115033 Paulo Gino, O Deixador de Ocos — [CRÍTICO] sem arquivo de script.
+
+69115034 Cabação
+  [CRÍTICO] 2 efeitos não implementados (seção 1).
+  [MENOR] SPSUMMON_PROC sem checagem de GetLocationCount; Filhona banida não checa
+          face para cima.
+
+69115035 Anita
+  [ALTO]  O texto NÃO tem cláusula de uma vez por turno, mas os dois efeitos têm
+          SetCountLimit.
+  [MENOR] A busca pergunta sim/não no target: responder "não" desperdiça a ativação.
+  [MENOR] "Escolher" foi implementado como alvo (ver ambiguidades).
+
+69115037 Boy Stronda
+  [CRÍTICO] HINTMSG_TOEXTRA (seção 0).
+  [ALTO]  Mover para a Zona de Pêndulo exige zona livre.
+  [MENOR] "(Efeito Rápido)" de mover para a Zona de Pêndulo feito como trigger;
+          Stringid 4 e 5 não existem no .cdb; busca "Quando" com DELAY.
+
+69115038 Mangueira Boy
+  [MENOR] Os cards escavados são confirmados só para você (ConfirmCards tp), não
+          revelados ao oponente.
+  [MENOR] Mudança de Nível feita por delta (UPDATE_LEVEL).
+  (ver ambiguidades: "escolha um destes cards")
+
+69115040 Felipe D. Lon de Família
+  [CRÍTICO] HINTMSG_TOEXTRA (seção 0).
+  [MENOR] tgtg chk sempre true.
+
+69115041 Buracu Negro
+  [ALTO]  O chk exige que o OPONENTE tenha um card no campo (o texto não exige).
+  [ALTO]  SetProperty(EFFECT_FLAG2_COF+EFFECT_FLAG_NO_TURN_RESET): FLAG2_COF é uma flag2
+          colocada no flag1 (vira o bit interno EFFECT_FLAG_FUNC_VALUE), e NO_TURN_RESET
+          não está no texto. Remover as duas.
+  [MENOR] SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH): o 3º argumento é ignorado
+          (usar id+EFFECT_COUNT_CODE_OATH).
+
+69115043 Kawan Desu, O Mecânico
+  [CRÍTICO] O texto busca monstro "Passivo"/"Passiva", mas o filtro usa
+          IsSetCard(0xc50) (Universo G).
+  [MENOR] Busca "Quando" com DELAY.
+
+69115045 Tom Chinês
+  [ALTO]  A compra é um trigger FIELD com range MZONE: não ativa quando o próprio Tom
+          sai do campo ("se este ou outro card"). Precisa de um trigger SINGLE separado.
+  [MENOR] AddLinkProcedure(c,nil,1,99) para "1 monstro" (deveria ser 1,1);
+          o procedimento também tem range na mão (desnecessário).
+
+69115049 Vegeta de Família
+  [ALTO]  "Destruir este card;" é custo, mas é feito na operação.
+  [ALTO]  Duel.SetChainLimitTillChainEnd na operação não está no texto (remover).
+
+69115050 Alemão (Arnold)
+  [CRÍTICO] CATEGORY_ATTACH (seção 0).
+  [ALTO]  "Após o cálculo de dano" + "monstro atacado" deveria ser EVENT_BATTLED e só
+          quando o Alemão ataca; o script usa EVENT_DAMAGE_STEP_END e também ativa
+          quando o Alemão é atacado.
+  [MENOR] A resposta a Armadilha reage a qualquer efeito de Armadilha (IsActiveType),
+          não só à ativação de Card de Armadilha; a trava bloqueia todos os efeitos
+          de Armadilha; Stringid 4 não existe.
+
+69115052 Ricco Puentes, The King Of Gueis
+  [MENOR] "Você pode Invocar...ao retornar" é texto de invocação inerente
+          (SPSUMMON_PROC), mas foi feito como IGNITION a partir do Extra Deck
+          (inicia corrente e pode ser negado).
+  [MENOR] SetCountLimit(1,id,EFFECT_COUNT_CODE_DUEL): o 4º argumento é ignorado
+          (o uma vez por duelo funciona só por causa da flag).
+  [MENOR] O efeito rápido pode ser ativado sem card face para cima.
+
+69115053 Sarcófago da Ícaro Studios
+  [ALTO]  A busca ao ativar é opcional ("você pode"), mas o script exige um monstro UG
+          no Deck para ATIVAR o Campo, e a busca é obrigatória.
+  [MENOR] Os cards voltam para o fundo sem escolher a ordem ("em qualquer ordem").
+
+69115054 Pote da Delícia — OK (o efeito alternativo de piada foi ignorado).
+
+69115057 Monstro Que Relaxa
+  [ALTO]  A proteção foi feita com SetChainLimitTillChainEnd bloqueando TODOS os efeitos
+          que dão alvo; o texto só protege monstros nos Cemitérios
+          (EFFECT_CANNOT_BE_EFFECT_TARGET nos monstros do GY durante a corrente).
+
+69115058 Filhona
+  [CRÍTICO] A Fusão rápida só aceita Fusões de Nível 8 ou mais (IsLevelAbove(8),
+          copiado da Blazing Cartesia); não está no texto.
+  [MENOR] Matérias do GY não checam IsAbleToDeck; BreakEffect entre enviar as
+          matérias e invocar.
+
+69115059 Dragão BAIANO — OK.
+  [MENOR] Trigger "Quando" com DELAY.
+
+69115060 Coringa Dano — OK.
+
+69115061 Polimerização G (copiada da Super Polymerization)
+  [CRÍTICO] Tem custo de descartar 1 card, que não está no texto.
+  [CRÍTICO] O filtro de Fusão não exige "Universo G" (qualquer Fusão).
+  [ALTO]  Falta "a ativação/efeitos não podem ser negados"
+          (EFFECT_FLAG_CANNOT_INACTIVATE + CANNOT_NEGATE + CANNOT_DISABLE).
+
+69115070 Jailson Mendes, O Primeiro Machinho
+  [MENOR] Efeito de negar sem CATEGORY_NEGATE; a perda de ATK é aplicada mesmo se o
+          card saiu do campo; comprar 5/devolver 3 não deixa escolher a ordem no fundo.
+
+69115073 Rocky Gaúcho
+  [ALTO]  A matéria Sincro exige que o REGULADOR seja UG; o texto diz "um deles".
+  [MENOR] Os 4 monstros são invocados um por um em vez de simultaneamente
+          (SpecialSummonStep); trigger "Quando" com DELAY.
+
+69115075 Xaropinho de Família
+  [CRÍTICO] HINTMSG_LINK (seção 0).
+  [ALTO]  Efeito do GY: "retorne até 2 cards do SEU banimento", mas o script pega
+          banidos dos dois jogadores.
+  [ALTO]  A trava de Link bloqueia invocar QUALQUER monstro Link (inclusive reviver),
+          em vez de só Invocações-Link.
+  [MENOR] A descrição do e2 usa a string errada; Stringid 6 e 7 não existem.
+
+69115076 Ucraniano de Família
+  [MENOR] O Normal Summon extra é registrado a cada vez que o card é invocado (pode
+          acumular); o bounce rápido usa alvo (o texto não diz "alvo").
+
+69115077 Senhor dos Anais
+  [CRÍTICO] EFFECT_REMOVE_REPLACE / STATUS_BANISHED (seção 0).
+  [ALTO]  A substituição de envio (EFFECT_SEND_REPLACE) não checa se o destino é o GY
+          (bloqueia também ida para mão/Deck).
+  [MENOR] O efeito do GY diz "dê alvo", mas não usa alvo; Rituais no Extra Deck não
+          checam face para cima.
+
+69115078 Jô Abdul
+  [ALTO]  O SetCountLimit(1,id+400) interno da Invocação-Pêndulo extra usa o mesmo
+          código do e4 (mover para a Zona de Pêndulo): usar um bloqueia o outro.
+  [ALTO]  e9 (envio aleatório da mão do oponente) não tem limite de uma vez por turno;
+          e6/e7 têm contadores separados, então ele pode ser Invocado 2x.
+  [MENOR] e9 checa "invocado da Zona de Pêndulo", não "pelo próprio efeito"; usa
+          REASON_DISCARD para "enviar"; Stringid 4, 5 e 6 não existem.
+
+69115079 CJ de Família — [CRÍTICO] script vazio.
+
+69115081 Bizarro de Família
+  [ALTO]  O Ritual da mão só checa 1 zona livre (precisa de 2: o monstro do Deck e o
+          próprio card) e não checa o "se você fizer isso" antes de tributar.
+  [MENOR] Monstro Ritual sem EnableReviveLimit; NONTUNER sem SINGLE_RANGE (inofensivo).
+
+69115082 Ricardo Milos — [CRÍTICO] só o procedimento Sincro; 3 efeitos faltando.
+
+69115084 Indiana Torres
+  [ALTO]  O SPSUMMON_CONDITION aceita só SUMMON_TYPE_SYNCHRO, e o procedimento
+          alternativo não tem SetValue: a invocação alternativa (banir Yeah Man) pode
+          ficar bloqueada pela própria condição. TESTAR EM JOGO.
+  [MENOR] A busca checa IsSummonType(SPECIAL), mas não "do Deck Adicional" (também
+          ativa se for revivido); a busca de Ursos só usa o código 69115096 (a versão
+          alias 69069008 tem o mesmo nome).
+
+69115085 Papai Noel de Família — OK.
+
+69115086 Zeh Está Bolado - Bolado de Família
+  [MENOR] O efeito Gêmeo tem SetCountLimit(1), que não está no texto; "fundo do Deck
+          (a sua escolha)" não deixa escolher a ordem de verdade; a revelação acontece
+          na resolução.
+
+69115087 Entregador de Pizza G — OK.
+
+69115089 Ed Hector, O Maluco do Casebre
+  [CRÍTICO] EFFECT_FLAG_COPY_INHERIT (seção 0).
+  [ALTO]  A troca de Nível usa AnnounceLevel(4,6), que também permite 5 (o texto diz
+          "4 OU 6"), e é obrigatória (o texto diz "você pode").
+  [MENOR] O trigger da Invocação-Sincro enquanto equipado está sem DELAY.
+
+69115091 Akuma de Família
+  [ALTO]  Os efeitos de atributo (DIVINO / FOGO & ÁGUA / ...) foram limitados à Fase
+          Principal; no texto, "Durante a Fase Principal" vale só para a invocação.
+
+69115095 Magrinhu
+  [ALTO]  EFFECT_EXTRA_SYNCHRO_MATERIAL usa SetCountLimit(1,id), o mesmo contador do
+          efeito "adicionado à mão -> Invocar": usar um bloqueia o outro.
+  [MENOR] "Adicionado à mão" também ativa ao COMPRAR (comprar não é adicionar).
+
+69115103 Nego Bam
+  [ALTO]  Falta "Deve ser Invocado por Invocação-Fusão" (sem SPSUMMON_CONDITION
+          aux.fuslimit: outros efeitos podem invocá-lo do Extra).
+  [ALTO]  Falta "não pode ser usado como Matéria de Fusão"
+          (EFFECT_CANNOT_BE_FUSION_MATERIAL).
+
+69115104 Pegasus do PAU BRILHANTE
+  [ALTO]  A invocação com 2 Toons é SPSUMMON_PROC sem SetValue(SUMMON_TYPE_XYZ): não
+          conta como Invocação-Xyz. Também falta checagem de zona do Extra.
+  [ALTO]  Equipar: "escolher...; equipe o alvo" deveria dar ALVO na ativação, mas o
+          script escolhe na resolução.
+  [ALTO]  O ganho de ATK/DEF fica permanente no Pegasus, em vez de valer enquanto o
+          card estiver equipado.
+  [MENOR] "Xyz uma vez por turno" bloqueia qualquer Invocação-Especial (mesmo problema
+          do Jailson Pai); desassociar via SendtoGrave em vez de RemoveOverlayCard;
+          69069069 "Mundo da PUTARIA" não existe no .cdb.
+
+69115106 Barra de Metal — OK (Monstro Normal).
+
+69115109 Dragão Comunista do Imposto de Renda
+  [ALTO]  A destruição de Magia/Armadilha tem uma condição extra (matérias do oponente)
+          que não está no texto.
+  [ALTO]  "Deve pagar 600 PV" foi feito como Damage, e não checa "no campo de seu dono".
+  [MENOR] O oponente ganha 1300 PV mesmo se a Invocação falhar.
+
+69115112 Poderoso Castiga
+  [CRÍTICO] O Xyz normal usa AddXyzProcedure(c,nil,12,2): não exige "Universo G".
+  [CRÍTICO] O efeito de devolver custa 1 matéria; o texto diz DESASSOCIAR 3.
+  [ALTO]  A invocação Xyz alternativa não tem SetValue(SUMMON_TYPE_XYZ) (não é
+          Invocação-Xyz).
+  [ALTO]  O efeito de Zona de Pêndulo procura na MÃO no chk, mas a operação usa o
+          EXTRA; não checa face para cima no Extra nem no banimento.
+  [MENOR] A negação de monstros com 2800+ usa IsChainNegatable (deveria ser
+          IsChainDisablable).
+
+69115113 Detonator Abençoation
+  [ALTO]  A contagem de UG usa MZONE em vez do campo inteiro.
+
+69115114 Massacote Interruptions & Faceless Games
+  [ALTO]  O que é negado está diferente do texto:
+          - "Adicionar um card à mão" só conta quando vem do DECK (TOHAND do GY etc.
+            é ignorado), mas conta COMPRA (comprar não é adicionar);
+          - "Enviar um card para o Cemitério" só conta quando vem do Deck.
+  [ALTO]  A contagem de UG usa MZONE em vez do campo inteiro.
+  [MENOR] "Quando" com DELAY.
+
+69115116 Danger!? Gilson?
+  [ALTO]  A trava de Fusão bloqueia invocar QUALQUER monstro Fusão (inclusive reviver)
+          em vez de só Invocações-Fusão.
+  [MENOR] O chk do efeito de matéria ignora a MÃO (a operação inclui); sem checagem de
+          zona de Magia/Armadilha livre; banidos não checam face para cima.
+
+69115120 Miyuki Sone  -- CORRIGIDO
+  [CORRIGIDO] Texto atualizado no JSON: a Invocação rápida é "do Cemitério" (o script
+          já usava só o Cemitério).
+  [CORRIGIDO] "Não pode ser novamente Invocado até o fim do turno" agora é uma restrição
+          real no card (CANNOT_SPECIAL_SUMMON/FLIP_SUMMON até a End Phase), aplicada só
+          quando ESTE efeito invoca. Antes era uma flag ligada por um TRIGGER_F a
+          qualquer Invocação-Especial, que só bloqueava o efeito do Cemitério.
+  [CORRIGIDO] O envio forçado agora usa REASON_COST (feito pelo oponente).
+  [PENDENTE] A desc do .cdb ainda está com o texto antigo (sem "do Cemitério").
+
+69115123 Yami Senna
+  [MENOR] "Quando Invocado por Link, negue..." foi feito como efeito contínuo, mas é um
+          trigger obrigatório (deveria abrir corrente).
+  [MENOR] O retorno ao Deck permite de 1 até N cards; o texto diz "uma quantidade
+          igual". Trigger "Se" sem DELAY.
+
+69115124 Guardiões do Domínio das Trevas G
+  [CRÍTICO] spfilter foi copiado de outro card: procura setcodes 0xdd (Blue-Eyes) /
+          0xcf (Chaos) + Ritual, e não "Alexandre Senna"/"Jailson Mendes"/"Paulo Gino".
+  [CRÍTICO] Falta a proteção (seção 1).
+  [CRÍTICO] Não pode ser invocado enquanto o 69115033 não tiver script.
+  [MENOR] AddMaterialCodeList usa 69115070 em vez de 69115007 (só visual); a condição
+          de Fusão personalizada não checa chkf/gc.
+
+
+------------------------------------------------------------------------------
+3. PADRÕES QUE SE REPETEM (corrigir em lote)
+------------------------------------------------------------------------------
+- Custo feito na resolução (o que vem antes do ";" deveria estar em SetCost):
+  Chorão, Vegeta, Tigrin (GY), Doutora's Hospital, Theo Barone.
+- "Campo" contado só como LOCATION_MZONE:
+  Vaimeti, Espanador, Detonator, Massacote, Chorão.
+- Monstros Ritual sem EnableReviveLimit: Chorão, Kid Bengala, Bizarro.
+- "Mover para a Zona de Pêndulo" exigindo zona livre (o texto permite destruir 1):
+  Jailson Pai, Yeah Man, Boy Stronda.
+- "Só pode Invocar por Xyz 1x por turno" via SINGLE EFFECT_CANNOT_SPECIAL_SUMMON
+  (bloqueia qualquer Invocação-Especial): Jailson Pai, Pegasus.
+- Travas "não pode fazer Invocação-X" implementadas como "não pode Invocar monstro do
+  tipo X": Xaropinho (Link), Danger!? Gilson? (Fusão).
+- "Em resposta à ativação" feito como SetChainLimitTillChainEnd:
+  Vaimeti, Espanador, Tigrin, Buracu Negro.
+- "Perde/paga PV" feito como dano: Tigrin, Dragão Comunista.
+- "Se" sem EFFECT_FLAG_DELAY / "Quando" com DELAY: vários cards (detalhe menor).
+- "Você só pode ATIVAR...uma vez por turno" sem EFFECT_COUNT_CODE_OATH: vários cards.
+- Stringid apontando para strings que não existem no .cdb: Boy Stronda, Alemão,
+  Xaropinho, Jô Abdul.
+
+
+------------------------------------------------------------------------------
+4. CARDS SEM PROBLEMAS
+------------------------------------------------------------------------------
+Revista G, Pedra G, Petit Dragon, Doutora, Minha mu;lher, Pote da Delícia,
+Coringa Dano, Papai Noel de Família, Entregador de Pizza G, Barra de Metal,
+Dragão BAIANO.
+
+
+------------------------------------------------------------------------------
+5. AMBIGUIDADES PARA DECIDIR
+------------------------------------------------------------------------------
+1. [RESOLVIDO] Miyuki Sone: o texto agora diz "Invocação-Especial do Cemitério".
+2. Mangueira Boy: em "escolha um destes cards", vale qualquer um dos 3 escavados ou só
+   os "Universo G"?
+3. Theo Barone, Anita e Pegasus: quando o texto diz "Escolha/escolher", deve dar alvo?
+4. "Mundo da PUTARIA" (69069069): Panty, Stocking e Pegasus fazem referência a ele,
+   mas não existe no .cdb.
+5. As constantes da seção 0 existem no constant.lua do MDPRO3?

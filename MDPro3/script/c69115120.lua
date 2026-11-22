@@ -21,7 +21,7 @@ function s.initial_effect(c)
 	e10:SetCode(EVENT_FLIP_SUMMON_SUCCESS)
 	c:RegisterEffect(e10)
 
-	--special summon (grave effect: banish 4 as cost, etc.)
+	--(Efeito Rapido): banir 4 (custo); Invoque este card do Cemiterio
 	local e3=Effect.CreateEffect(c)
 	e3:SetDescription(aux.Stringid(id,1))
 	e3:SetCategory(CATEGORY_SPECIAL_SUMMON)
@@ -78,14 +78,6 @@ function s.initial_effect(c)
 	e8:SetOperation(s.drop)
 	c:RegisterEffect(e8)
 
-	-- Register when this card is Special Summoned -> set player-flag so it cannot use grave effect again this turn
-	local eReg=Effect.CreateEffect(c)
-	eReg:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-	eReg:SetCode(EVENT_SPSUMMON_SUCCESS)
-	eReg:SetCondition(function(e,tp,eg,ep,ev,re,r,rp) return e:GetHandler():IsRelateToEffect(e) end)
-	eReg:SetOperation(s.register_summon_flag)
-	c:RegisterEffect(eReg)
-
 	local e9=Effect.CreateEffect(c)
 	e9:SetDescription(aux.Stringid(id,0))
 	e9:SetType(EFFECT_TYPE_SINGLE)
@@ -123,8 +115,9 @@ function s.posop(e,tp,eg,ep,ev,re,r,rp)
 		Duel.Hint(HINT_SELECTMSG,1-tp,HINTMSG_TOGRAVE)
 		local g=Duel.SelectMatchingCard(1-tp,function(c) return c==tc end,1-tp,LOCATION_MZONE,0,1,1,nil)
 		if g and #g>0 then
-			-- envia para o cemitério sendo a ação do oponente (terceiro argumento = player who performs the send)
-			Duel.SendtoGrave(g,REASON_RULE,1-tp)
+			-- "esta ultima operacao e considerada como custo": REASON_COST ignora imunidade
+			-- a efeitos (como um custo), feito pelo oponente
+			Duel.SendtoGrave(g,REASON_COST,1-tp)
 		end
 	end
 end
@@ -133,11 +126,7 @@ function s.mainfilter(c)
 	return c:IsLocation(LOCATION_MZONE) and c:GetSequence()<=4
 end
 
--- NOTE: changed spcost to refuse activation if this card was already Summoned this turn
 function s.spcost(e,tp,eg,ep,ev,re,r,rp,chk)
-	-- If card has been summoned this turn (player flag set), effect cannot be activated
-	if Duel.GetFlagEffect(tp, id+400)~=0 then return false end
-
 	local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
 	local ct=-ft+1
 
@@ -206,27 +195,31 @@ end
 
 
 function s.sptg(e,tp,eg,ep,ev,re,r,rp,chk)
-	if chk==0 then return e:GetHandler():IsCanBeSpecialSummoned(e,0,tp,false,false) and Duel.GetFlagEffect(tp,id+400)==0 end
+	if chk==0 then return e:GetHandler():IsCanBeSpecialSummoned(e,0,tp,false,false) end
 	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,e:GetHandler(),1,0,0)
 end
 
 function s.spop(e,tp,eg,ep,ev,re,r,rp)
 	local c=e:GetHandler()
 	if c:IsRelateToEffect(e) and Duel.SpecialSummon(c,0,tp,tp,false,false,POS_FACEUP)~=0 then
-		-- After successful Special Summon, register the per-player flag to block further activations this turn
-		if Duel.GetFlagEffect(tp,id+400)==0 then
-			Duel.RegisterFlagEffect(tp,id+400,RESET_PHASE+PHASE_END,0,1)
-		end
+		-- "e, se voce fizer, este card nao pode ser novamente Invocado no campo ate o fim deste turno"
+		-- (vale para qualquer Invocacao deste card, por qualquer efeito, ate a End Phase)
+		local e1=Effect.CreateEffect(c)
+		e1:SetType(EFFECT_TYPE_FIELD)
+		e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+		e1:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON)
+		e1:SetTargetRange(1,1)
+		e1:SetTarget(s.sumlimit)
+		e1:SetReset(RESET_PHASE+PHASE_END)
+		Duel.RegisterEffect(e1,tp)
+		local e2=e1:Clone()
+		e2:SetCode(EFFECT_CANNOT_FLIP_SUMMON)
+		Duel.RegisterEffect(e2,tp)
 	end
 end
 
--- registers flag when this card is Special Summoned by any effect (covers other summon sources)
-function s.register_summon_flag(e,tp,eg,ep,ev,re,r,rp)
-	local c=e:GetHandler()
-	local p=c:GetSummonPlayer()
-	if Duel.GetFlagEffect(p,id+400)==0 then
-		Duel.RegisterFlagEffect(p,id+400,RESET_PHASE+PHASE_END,0,1)
-	end
+function s.sumlimit(e,c)
+	return c==e:GetOwner()
 end
 
 -- Level change target & op
