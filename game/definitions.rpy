@@ -707,7 +707,8 @@ define deck_g_names = [
     "Kika: De Onde Vem?",
     "Epurrely Noir",
     "Petit Dragon fodase kkkkkkk",
-    "Pote da Ignorância"
+    "Pote da Ignorância",
+    "CRAAAUUUDEEEEE!!!"
 ]
 
 define endings_descriptions = {

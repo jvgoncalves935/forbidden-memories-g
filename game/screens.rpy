@@ -2779,6 +2779,16 @@ screen endings_pag_2():
     vbox:
         xalign 0.64
         yalign 0.72
+        textbutton _("Carta X05"):
+            style "confirm_button_3"
+            text_style "navigation_button_text_endings_2"
+            hovered [ShowTransient("side_img_left", img="craude.png",card=134)]
+            unhovered [Hide("side_img_left")]
+            action [NullAction()]
+
+    vbox:
+        xalign 0.795
+        yalign 0.72
         textbutton _("vtnc kkkk"):
             style "confirm_button_3"
             text_style "navigation_button_text_endings_2"
