@@ -3,15 +3,17 @@
 local s,id=GetID()
 function s.initial_effect(c)
 	--Efeito 1 (procedimento de Invocação-Especial, da mão; não usa corrente): "Se um monstro
-	--Máquina estiver de face para cima no campo, você pode Invocar por Invocação-Especial este
-	--card da sua mão e ganhar 1000 PV para cada monstro Máquina no campo."
-	--Como não é um efeito ativado, a trava "ativar ... uma vez por turno" não se aplica a ele.
+	--Máquina estiver no campo, você pode Invocar por Invocação-Especial este card da sua mão e
+	--ganhar 1000 PV para cada monstro Máquina no campo (você só pode Invocar dessa forma cards
+	--com o mesmo nome uma vez por turno)."
+	--A trava é explícita no texto: 1 por turno por nome (código compartilhado entre as cópias).
 	local e1=Effect.CreateEffect(c)
 	e1:SetDescription(aux.Stringid(id,0))
 	e1:SetType(EFFECT_TYPE_FIELD)
 	e1:SetCode(EFFECT_SPSUMMON_PROC)
 	e1:SetProperty(EFFECT_FLAG_UNCOPYABLE)
 	e1:SetRange(LOCATION_HAND)
+	e1:SetCountLimit(1,id)
 	e1:SetCondition(s.spcon)
 	e1:SetValue(SUMMON_TYPE_SPECIAL+1) --marca esta Invocação, para ganhar os PV só depois dela
 	c:RegisterEffect(e1)
@@ -70,7 +72,8 @@ function s.initial_effect(c)
 	end
 end
 
---Monstro Máquina de face para cima no campo (de qualquer jogador)
+--Monstro Máquina no campo (de qualquer jogador). O texto não diz "de face para cima", mas
+--pelas regras só um monstro de face para cima "é" Máquina (virado para baixo não tem tipo).
 function s.machfilter(c)
 	return c:IsFaceup() and c:IsRace(RACE_MACHINE)
 end
