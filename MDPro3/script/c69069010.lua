@@ -5,7 +5,7 @@ function s.initial_effect(c)
 	--Efeito 1 (procedimento de Invocação-Especial, da mão; não usa corrente): "Se um monstro
 	--Máquina estiver no campo, você pode Invocar por Invocação-Especial este card da sua mão e
 	--ganhar 1000 PV para cada monstro Máquina no campo (você só pode Invocar dessa forma cards
-	--com o mesmo nome uma vez por turno)."
+	--com este nome uma vez por turno)."
 	--A trava é explícita no texto: 1 por turno por nome (código compartilhado entre as cópias).
 	local e1=Effect.CreateEffect(c)
 	e1:SetDescription(aux.Stringid(id,0))
